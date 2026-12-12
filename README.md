@@ -1,5 +1,7 @@
 # Quiet Vault
 
+> 🌐 **Portfolio:** [see this project in my 3D portfolio](https://thanoon-pro.netlify.app/app/quiet-vault) · [all my work](https://thanoon-pro.netlify.app/)
+
 Android-first Flutter app and Chrome extension sharing the same encrypted Supabase vault.
 
 ## Project layout
