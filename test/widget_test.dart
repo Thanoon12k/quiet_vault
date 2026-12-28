@@ -91,7 +91,7 @@ void main() {
       expect(find.text('Demo · no sync'), findsOneWidget);
       expect(auth.current, isNull);
       expect(realStorage.values, isEmpty);
-      await tester.tap(find.text('Exit demo'));
+      await tester.tap(find.byTooltip('Exit demo'));
       await tester.pumpAndSettle();
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(auth.current, isNull);

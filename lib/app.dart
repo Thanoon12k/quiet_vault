@@ -503,13 +503,17 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
     children: [
       Image.asset('assets/mascot.png', width: 34, height: 34),
       const SizedBox(width: 8),
-      const Text(
-        'quiet vault.',
-        style: TextStyle(
-          fontSize: 21,
-          color: ink,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.7,
+      const Flexible(
+        child: Text(
+          'quiet vault.',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 21,
+            color: ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.7,
+          ),
         ),
       ),
     ],
@@ -546,10 +550,11 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
       child: Scaffold(
         appBar: AppBar(
           title: _brand(),
-          automaticallyImplyLeading: widget.demo,
+          automaticallyImplyLeading: false,
+          leading: widget.demo && Navigator.of(context).canPop()
+              ? IconButton(tooltip: 'Exit demo', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop())
+              : null,
           actions: [
-            if (widget.demo && Navigator.of(context).canPop())
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Exit demo')),
             if (_vault?.isOpen == true)
                   IconButton(
                     tooltip: 'Vault options',
