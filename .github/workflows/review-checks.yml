@@ -20,7 +20,17 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install Android API 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f -executable | sort -V | tail -1)
+          fi
+          [[ -x "$manager" ]]
+          "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
