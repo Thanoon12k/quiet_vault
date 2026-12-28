@@ -42,7 +42,7 @@ void main() {
       await font.load();
     }
   });
-  testWidgets('Google is the only sign-in control', (tester) async {
+  testWidgets('Google is the only account sign-in method', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 780));
     final auth = DemoAuth(signedIn: false);
     await tester.pumpWidget(
@@ -57,9 +57,50 @@ void main() {
     );
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+    expect(find.text('Try sample vault (offline demo)'), findsOneWidget);
+    await tester.tap(find.text('Privacy and encryption'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not end-to-end encryption'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     await screenshot(tester, 'quiet-vault-mobile-signin');
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets(
+    'sample vault never opens the real authentication or storage',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 780));
+      final auth = DemoAuth(signedIn: false);
+      final realBackend = DemoBackend(fixture())..online = false;
+      final realStorage = MemoryStorage();
+      await tester.pumpWidget(
+        QuietVaultApp(auth: auth, backend: realBackend, storage: realStorage),
+      );
+      await tester.tap(find.text('Try sample vault (offline demo)'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        for (var i = 0;
+            i < 600 && find.text('OpenAI · personal').evaluate().isEmpty;
+            i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('OpenAI · personal'), findsOneWidget);
+      expect(find.text('Demo · no sync'), findsOneWidget);
+      expect(auth.current, isNull);
+      expect(realStorage.values, isEmpty);
+      await tester.tap(find.byTooltip('Exit demo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(auth.current, isNull);
+      expect(realStorage.values, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
   testWidgets(
     'single compact form, optional link, copy, edit, background cover and reopen',
     (tester) async {

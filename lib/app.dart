@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'auth.dart';
+import 'demo.dart';
 import 'data/backend.dart';
 import 'data/storage.dart';
 import 'data/vault_crypto.dart';
@@ -305,6 +307,53 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _openDemo() async {
+    if (_account != null || _loading || widget.demo) return;
+    final fixture = Map<String, dynamic>.from(
+      jsonDecode(await rootBundle.loadString('assets/demo.json')) as Map,
+    );
+    if (!mounted || _account != null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VaultScreen(
+          auth: DemoAuth(),
+          backend: DemoBackend(fixture),
+          storage: MemoryStorage(),
+          demo: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showPrivacy() async {
+    await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Privacy and encryption'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'A Google account is used for sign-in. Vault names, passwords, keys '
+          'and notes are encrypted on the device and synced to Supabase. '
+          'Supabase manages the wrapping key and can decrypt your cloud vault; '
+          'this is not end-to-end encryption against the server. '
+          'The offline cache is encrypted and kept on the phone. Signing out '
+          'removes the saved key, but keeps the encrypted cache so that offline '
+          'edits can be recovered by the same account. Clearing app data or '
+          'uninstalling removes local-only data, not synced data. '
+          'Demo mode uses fake sample values in memory and does not sync. '
+          'Copied secrets may remain on your system clipboard.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+    );
+  }
+
   Future<void> _signIn() async {
     setState(() {
       _loading = true;
@@ -454,13 +503,17 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
     children: [
       Image.asset('assets/mascot.png', width: 34, height: 34),
       const SizedBox(width: 8),
-      const Text(
-        'quiet vault.',
-        style: TextStyle(
-          fontSize: 21,
-          color: ink,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.7,
+      const Flexible(
+        child: Text(
+          'quiet vault.',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 21,
+            color: ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.7,
+          ),
         ),
       ),
     ],
@@ -498,8 +551,11 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
         appBar: AppBar(
           title: _brand(),
           automaticallyImplyLeading: false,
-          actions: _vault?.isOpen == true
-              ? [
+          leading: widget.demo && Navigator.of(context).canPop()
+              ? IconButton(tooltip: 'Exit demo', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop())
+              : null,
+          actions: [
+            if (_vault?.isOpen == true)
                   IconButton(
                     tooltip: 'Vault options',
                     onPressed: () => setState(() {
@@ -508,8 +564,7 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
                     }),
                     icon: const Icon(Icons.more_horiz),
                   ),
-                ]
-              : null,
+          ],
         ),
         body: SafeArea(
           child: Align(
@@ -546,20 +601,25 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const SizedBox(height: 45),
-      _title('Everything, in one place.'),
+      _title(widget.demo ? 'Sample vault (offline)' : 'Everything, in one place.'),
       const Text(
         'API keys, passwords, and the little things you need to keep safe.',
         style: TextStyle(height: 1.6, color: Color(0xff7b837c)),
       ),
       const SizedBox(height: 28),
       _button(
-        _loading ? 'Opening Google…' : 'Continue with Google',
+        widget.demo ? 'Open sample vault' : (_loading ? 'Opening Google…' : 'Continue with Google'),
         _loading ? null : _signIn,
       ),
+      if (!widget.demo) ...[
+        const SizedBox(height: 10),
+        TextButton(onPressed: _loading ? null : _openDemo, child: const Text('Try sample vault (offline demo)')),
+      ],
+      TextButton(onPressed: _showPrivacy, child: const Text('Privacy and encryption')),
       if (_error.isNotEmpty) _errorView(),
       const SizedBox(height: 22),
-      const Text(
-        'One account. The same secrets on your phone and in Chrome.',
+      Text(
+        widget.demo ? 'Sample values only. Edits are discarded when you exit.' : 'One account. The same secrets on your phone and in Chrome.',
         style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xff899681)),
       ),
     ],
@@ -577,6 +637,7 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
       _button('Open vault', _open),
       if (_error.isNotEmpty) _errorView(),
       TextButton(onPressed: _signOut, child: const Text('Sign out')),
+      TextButton(onPressed: _showPrivacy, child: const Text('Privacy and encryption')),
     ],
   );
 
@@ -624,6 +685,7 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
             ),
           ],
         ),
+        if (widget.demo) const Text('Sample values only; edits are not saved after exit.'),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -932,9 +994,15 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
         title: const Text('Sign out'),
         onTap: _signOut,
       ),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.privacy_tip_outlined),
+        title: const Text('Privacy and encryption'),
+        onTap: _showPrivacy,
+      ),
       const SizedBox(height: 20),
       const Text(
-        'Google opens this vault. Supabase manages the encryption key. The same account opens the same secrets in Chrome.',
+        'Google opens this vault. Supabase manages the encryption key and can decrypt it. This is not end-to-end encryption against the server. The same account opens the same secrets in Chrome.',
         style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xff899681)),
       ),
       const SizedBox(height: 12),
